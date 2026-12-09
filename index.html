@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Python ⇄ DNCL 変換機 | 高校情報Ⅰ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Old+Mincho:wght@700;900&family=Noto+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --desk:#12333a;          /* 試験会場の机(濃い青緑) */
+  --desk-2:#0d272c;
+  --paper:#fbfaf5;         /* 答案用紙 */
+  --paper-rule:#d8d2c2;    /* 罫線 */
+  --ink:#23262b;           /* 墨 */
+  --ink-soft:#5c6068;
+  --teal:#0e6e6b;          /* 冊子の青緑 */
+  --red:#c9463d;           /* 赤ペン */
+  --amber:#b98a1f;
+  --code-bg:#f3f1ea;
+  --ok:#2e7d4f;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:'Noto Sans JP',sans-serif;
+  background:
+    radial-gradient(1200px 500px at 80% -10%, rgba(255,255,255,.06), transparent 60%),
+    var(--desk);
+  color:var(--ink);
+  min-height:100vh;
+}
+.wrap{max-width:1280px;margin:0 auto;padding:28px 20px 60px}
+
+/* ---------- header ---------- */
+header.top{color:#eef4f0;display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px;margin-bottom:20px}
+.brand{flex:1 1 340px}
+.brand .eyebrow{font-size:12px;letter-spacing:.35em;color:#9fc7bf;text-transform:uppercase;margin-bottom:6px}
+.brand h1{font-family:'Zen Old Mincho',serif;font-weight:900;font-size:clamp(24px,3.4vw,38px);line-height:1.15}
+.brand h1 .arrow{color:#e8c25a;font-weight:700}
+.brand p.sub{margin-top:8px;font-size:13px;color:#b9cdc6;max-width:56ch;line-height:1.7}
+.controls{display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+.seg{display:flex;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:8px;overflow:hidden}
+.seg button{
+  appearance:none;border:0;background:transparent;color:#cfe0da;font-family:inherit;
+  font-size:13px;font-weight:700;padding:9px 16px;cursor:pointer;white-space:nowrap;transition:.15s;
+}
+.seg button+button{border-left:1px solid rgba(255,255,255,.18)}
+.seg button.on{background:var(--paper);color:var(--ink)}
+.seg button:focus-visible{outline:2px solid #e8c25a;outline-offset:-2px}
+.seg.small button{font-size:12px;padding:7px 12px}
+.ctl-label{font-size:11px;color:#8fb0a8;letter-spacing:.15em;margin-bottom:4px;display:block}
+
+/* ---------- main panes ---------- */
+main{display:grid;grid-template-columns:1fr 56px 1fr;gap:0;align-items:stretch}
+@media (max-width:960px){
+  main{grid-template-columns:1fr}
+  .mid{flex-direction:row !important;justify-content:center}
+}
+.pane{background:var(--paper);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;flex-direction:column;min-height:420px;overflow:hidden;border:1px solid rgba(0,0,0,.25)}
+.pane-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:2px solid var(--ink);background:#fff;flex-wrap:wrap}
+.pane-head .pname{font-family:'Zen Old Mincho',serif;font-weight:700;font-size:15px;white-space:nowrap}
+.pane-head .ptag{font-size:11px;color:var(--ink-soft);white-space:nowrap}
+.pane-head .spacer{flex:1}
+.pbtn{appearance:none;border:1px solid var(--ink);background:transparent;color:var(--ink);font-family:inherit;font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:6px;cursor:pointer;transition:.15s;white-space:nowrap;flex-shrink:0}
+.pbtn:hover{background:var(--ink);color:var(--paper)}
+.pbtn:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+textarea.code{
+  flex:1;width:100%;border:0;resize:vertical;min-height:340px;padding:16px;
+  background:var(--paper);color:var(--ink);
+  font-family:'JetBrains Mono','Noto Sans JP',monospace;font-size:14px;line-height:1.85;tab-size:4;
+  background-image:repeating-linear-gradient(transparent 0, transparent calc(1.85em - 1px), var(--paper-rule) calc(1.85em - 1px), var(--paper-rule) 1.85em);
+  background-attachment:local;
+}
+textarea.code:focus{outline:none;box-shadow:inset 0 0 0 3px rgba(14,110,107,.35)}
+.mid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:0 6px}
+.dirbtn{
+  appearance:none;cursor:pointer;border:2px solid var(--paper);background:var(--teal);color:#fff;
+  font-family:'Zen Old Mincho',serif;font-weight:700;font-size:13px;border-radius:50px;
+  width:52px;height:52px;display:grid;place-items:center;transition:.15s;box-shadow:0 4px 12px rgba(0,0,0,.4);
+}
+.dirbtn:hover{transform:scale(1.06)}
+.dirbtn:focus-visible{outline:2px solid #e8c25a;outline-offset:2px}
+.mid .dir-label{font-size:11.5px;color:#b9cdc6;letter-spacing:.1em;text-align:center}
+@media (max-width:960px){.mid{padding:8px 0}}
+
+/* ---------- errors (赤ペン) ---------- */
+.pen{display:none;margin:0;padding:10px 14px;background:#fbeeed;border-top:2px solid var(--red);color:var(--red);font-size:12.5px;line-height:1.7}
+.pen.show{display:block}
+.pen b{font-weight:700}
+.pen ul{margin:4px 0 0 1.2em}
+
+/* ---------- 答案用紙プレビュー ---------- */
+.paper-view{display:none;border-top:2px solid var(--ink);background:var(--paper);max-height:340px;overflow:auto}
+.paper-view.show{display:block}
+.sheet{padding:18px 22px 22px;position:relative}
+.sheet::before{content:"";position:absolute;inset:8px;border:1.5px solid var(--ink);pointer-events:none}
+.sheet-head{display:flex;justify-content:space-between;align-items:baseline;margin:6px 8px 10px;font-family:'Zen Old Mincho',serif}
+.sheet-head .t{font-size:13px;font-weight:700;letter-spacing:.2em}
+.sheet-head .n{font-size:11px;color:var(--ink-soft)}
+.sheet ol{list-style:none;font-family:'JetBrains Mono','Noto Sans JP',monospace;font-size:13.5px;line-height:2}
+.sheet li{display:flex;gap:12px;white-space:pre;align-items:baseline}
+.sheet .no{color:var(--ink-soft);font-size:11px;min-width:34px;text-align:right;font-family:'JetBrains Mono',monospace}
+.sheet .bar{color:var(--teal);white-space:pre}
+
+/* ---------- note strip ---------- */
+.note{display:none;margin:0;padding:9px 14px;background:#fdf7e8;border-top:1px solid var(--amber);color:#7a5c10;font-size:12px;line-height:1.7}
+.note.show{display:block}
+
+/* ---------- 対応表 ---------- */
+section.ref{margin-top:44px;color:#e9f0ec}
+section.ref h2{font-family:'Zen Old Mincho',serif;font-size:22px;color:#fff;display:flex;align-items:center;gap:12px}
+section.ref h2::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.25)}
+section.ref .lead{font-size:13px;color:#b9cdc6;margin:8px 0 18px;line-height:1.8}
+table.map{width:100%;border-collapse:collapse;background:var(--paper);color:var(--ink);border-radius:10px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:13.5px}
+table.map th,table.map td{padding:10px 14px;border-bottom:1px solid var(--paper-rule);vertical-align:top;line-height:1.7}
+table.map th{background:var(--ink);color:#fff;font-weight:700;text-align:left;font-size:12.5px;letter-spacing:.08em}
+table.map td.topic{font-weight:700;white-space:nowrap;width:11em}
+table.map code, .dinline{font-family:'JetBrains Mono','Noto Sans JP',monospace;font-size:12.8px;background:var(--code-bg);padding:1px 6px;border-radius:4px;border:1px solid #e2ddcf;display:inline-block;margin:1px 0}
+.warn-row td{background:#fdf6ec}
+.faq{margin-top:30px;font-size:12.5px;color:#b9cdc6;line-height:1.9}
+.faq b{color:#e9f0ec}
+@media (prefers-reduced-motion:reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div class="brand">
+    <div class="eyebrow">高校情報Ⅰ 教材ツール</div>
+    <h1>Python <span class="arrow">⇄</span> DNCL 変換機</h1>
+    <p class="sub">Python のプログラムと、大学入試共通テストのプログラム表記をやりとりします。
+    左に貼り付けると右に即座に変換され、出力は答案用紙の罫線付きでプレビューできます。</p>
+  </div>
+  <div class="controls">
+    <div>
+      <span class="ctl-label">DNCL の種類</span>
+      <div class="seg" id="dialectSeg">
+        <button data-d="dncl2" class="on">共通テスト用プログラム表記<br>(情報I・2025年〜)</button>
+        <button data-d="dncl1">旧DNCL<br>(情報関係基礎)</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="pane" id="paneL">
+    <div class="pane-head">
+      <span class="pname" id="nameL">Python</span>
+      <span class="ptag" id="tagL">変換元</span>
+      <span class="spacer"></span>
+      <button class="pbtn" id="btnSample">サンプルを読み込む ▾</button>
+      <button class="pbtn" id="btnClear">消去</button>
+    </div>
+    <textarea class="code" id="taL" spellcheck="false" placeholder="ここにプログラムを入力 or 貼り付け…"></textarea>
+    <div class="pen" id="errL"></div>
+    <div class="note" id="noteL"></div>
+    <div class="paper-view" id="paperL"></div>
+  </div>
+
+  <div class="mid">
+    <button class="dirbtn" id="btnDir" title="変換の向きを切り替える">⇄</button>
+    <span class="dir-label" id="dirLabel">Python → 表記</span>
+  </div>
+
+  <div class="pane" id="paneR">
+    <div class="pane-head">
+      <span class="pname" id="nameR">共通テスト用プログラム表記</span>
+      <span class="ptag">変換結果</span>
+      <span class="spacer"></span>
+      <button class="pbtn" id="btnPaper">答案用紙プレビュー</button>
+      <button class="pbtn" id="btnCopy">コピー</button>
+      <button class="pbtn" id="btnBack">↩ 出力を入力へ</button>
+    </div>
+    <textarea class="code" id="taR" spellcheck="false"></textarea>
+    <div class="pen" id="errR"></div>
+    <div class="note" id="noteR"></div>
+    <div class="paper-view" id="paperR"></div>
+  </div>
+</main>
+
+<section class="ref">
+  <h2 id="refTitle">対応早見表</h2>
+  <p class="lead" id="refLead"></p>
+  <table class="map" id="mapTable"></table>
+  <div class="faq" id="faqBox"></div>
+</section>
+
+</div>
+<script>
+'use strict';
+/* ============================================================
+   変換エンジン: Python ⇄ DNCL2(共通テスト用プログラム表記) / 旧DNCL
+   ============================================================ */
+
+function normalizeSrc(src){
+  return src.replace(/\r\n?/g,'\n')
+    .replace(/[“”]/g,'"').replace(/[‘’]/g,"'")
+    .replace(/　/g,' ')
+    .replace(/＝/g,'=').replace(/＜/g,'<').replace(/＞/g,'>')
+    .replace(/！/g,'!').replace(/＋/g,'+').replace(/－/g,'-')
+    .replace(/＊/g,'*').replace(/／/g,'/').replace(/％/g,'%')
+    .replace(/（/g,'(').replace(/）/g,')')
+    .replace(/，/g,',').replace(/、/g,',')
+    .replace(/：/g,':');
+}
+function fail(line,msg){ const e=new Error(msg); e.line=line; throw e; }
+
+/* ---------- 字句解析 ---------- */
+function lex(s, line){
+  const toks=[]; let i=0;
+  while(i<s.length){
+    const c=s[i];
+    if(/\s/.test(c)){i++;continue;}
+    if(c==='"'||c==="'"){
+      let j=i+1,buf='';
+      while(j<s.length&&s[j]!==c){ if(s[j]==='\\'){buf+=s[j]+(s[j+1]||'');j+=2;} else buf+=s[j++]; }
+      if(j>=s.length) fail(line,'文字列の '+c+' が閉じていません');
+      toks.push({t:'str',v:buf}); i=j+1; continue;
+    }
+    if(c==='【'){
+      const j=s.indexOf('】',i);
+      if(j<0) fail(line,'【 に対応する 】がありません');
+      toks.push({t:'input'}); i=j+1; continue;
+    }
+    let m;
+    if(m=/^\d+(?:\.\d+)?/.exec(s.slice(i))){ toks.push({t:'num',v:m[0]}); i+=m[0].length; continue; }
+    if(m=/^[\p{L}_][\p{L}\p{N}_]*/u.exec(s.slice(i))){ toks.push({t:'name',v:m[0]}); i+=m[0].length; continue; }
+    const ops3=['**','//','==','!=','<=','>=','+=','-=','*=','//=','%='];
+    const ops2=['←','≥','≤','≠','÷'];
+    let hit=null;
+    for(const o of ops3) if(s.startsWith(o,i)){hit=o;break;}
+    if(!hit) for(const o of ops2) if(s.startsWith(o,i)){hit=o;break;}
+    if(!hit&&'+-*/%<>=()[],:{}'.includes(c)) hit=c;
+    if(!hit) fail(line,'読み取れない文字「'+c+'」があります');
+    toks.push({t:'op',v:hit}); i+=hit.length;
+  }
+  return toks;
+}
+
+/* ---------- 式の構文解析 ---------- */
+const BINPREC={'or':1,'または':1,'and':2,'かつ':2,'==':3,'!=':3,'≠':3,'<':3,'>':3,'<=':3,'>=':3,'≤':3,'≥':3,'+':4,'-':4,'*':5,'/':5,'//':5,'÷':5,'%':5,'**':8};
+
+function exprParser(toks, line){
+  let p=0;
+  const peek=()=>toks[p];
+  const isOp=v=>toks[p]&&toks[p].t==='op'&&toks[p].v===v;
+  function primary(){
+    const t=peek(); if(!t) fail(line,'式が途中で終わっています');
+    if(t.t==='num'){p++;return {k:'num',v:t.v};}
+    if(t.t==='str'){p++;return {k:'str',v:t.v};}
+    if(t.t==='input'){p++;return {k:'input'};}
+    if(t.t==='op'&&t.v==='('){p++;const e=bin(1);if(!isOp(')'))fail(line,'「)」がありません');p++;return e;}
+    if(t.t==='op'&&t.v==='['){p++;const items=[];while(!isOp(']')){items.push(bin(1));if(isOp(','))p++;else if(!isOp(']'))fail(line,'配列の「]」がありません');}p++;return {k:'list',items};}
+    if(t.t==='op'&&t.v==='{'){p++;const items=[];while(!isOp('}')){items.push(bin(1));if(isOp(','))p++;else if(!isOp('}'))fail(line,'配列の「}」がありません');}p++;return {k:'list',items};}
+    if(t.t==='name'){
+      p++;
+      if(t.v==='not') return {k:'un',op:'not',e:bin(3)};
+      if(t.v==='True'||t.v==='真') return {k:'bool',v:true};
+      if(t.v==='False'||t.v==='偽') return {k:'bool',v:false};
+      return {k:'var',v:t.v};
+    }
+    fail(line,'「'+t.v+'」は式の始まりとして使えません');
+  }
+  function postfix(){
+    let l=primary();
+    for(;;){
+      if(isOp('[')){p++;const i2=bin(1);if(!isOp(']'))fail(line,'「]」がありません');p++;l={k:'idx',a:l,i:i2};continue;}
+      if(isOp('(')){
+        p++;const args=[];
+        while(!isOp(')')){args.push(bin(1));if(isOp(','))p++;else if(!isOp(')'))fail(line,'関数の「)」がありません');}
+        p++;
+        if(l.k!=='var') fail(line,'この関数呼び出しは変換できません');
+        if(l.v==='input'&&args.length===0){ l={k:'input'}; continue; }
+        l={k:'call',f:l.v,args};continue;
+      }
+      break;
+    }
+    return l;
+  }
+  function unary(){
+    const t=peek();
+    if(t&&t.t==='op'&&t.v==='-'){p++;return {k:'un',op:'neg',e:unary()};}
+    return postfix();
+  }
+  function bin(min){
+    let l=unary();
+    for(;;){
+      const t=peek();
+      if(t&&t.t==='name'&&t.v==='でない'&&min<=1){p++;l={k:'un',op:'not',e:l};continue;}
+      if(t&&t.t==='name'&&t.v==='not'){p++;const e=bin(3);l={k:'bin',op:'and',l,r:{k:'bin',op:'==',l:{k:'num',v:'0'},r:{k:'num',v:'1'}}};l={k:'un',op:'not',e};continue;}
+      if(!t||t.t!=='op') break;
+      const prec=BINPREC[t.v];
+      if(prec===undefined||prec<min) break;
+      p++;
+      const r=bin(t.v==='**'?prec:prec+1);
+      l={k:'bin',op:t.v,l,r};
+    }
+    return l;
+  }
+  return {
+    rest(){return bin(1);},
+    pos(){return p;},
+    atEnd(){return p>=toks.length;}
+  };
+}
+
+/* ---------- 式→文字列 ---------- */
+const PYOPS={'or':'or','または':'or','and':'and','かつ':'and','==':'==','!=':'!=','≠':'!=','<':'<','>':'>','<=':'<=','>=':'>=','≤':'<=','≥':'>=','+':'+','-':'-','*':'*','/':'/','//':'//','÷':'//','%':'%','**':'**'};
+const D2OPS={'or':'or','and':'and','==':'==','!=':'!=','<':'<','>':'>','<=':'<=','>=':'>=','+':'+','-':'-','*':'*','/':'/','//':'÷','%':'%','**':'**'};
+const D1OPS={'or':'または','and':'かつ','==':'=','!=':'≠','<':'<','>':'>','<=':'≤','>=':'≥','+':'+','-':'-','*':'*','/':'/','//':'÷','%':'%','**':'**'};
+
+function quote(v){ return '"'+v.replace(/\\(.)/g,'$1').replace(/"/g,'\\"')+'"'; }
+
+function exprToStr(n, dialect, precNeeded){
+  const OPS = dialect==='py'?PYOPS:dialect==='d2'?D2OPS:D1OPS;
+  const X = e=>exprToStr(e,dialect,0);
+  let s, prec;
+  switch(n.k){
+    case 'num': return n.v;
+    case 'str': return quote(n.v);
+    case 'bool':
+      if(dialect==='py') return n.v?'True':'False';
+      if(dialect==='d2') return n.v?'真':'偽';
+      return n.v?'1 = 1':'1 ≠ 1';
+    case 'input':
+      if(dialect==='py') return 'int(input())';
+      return '【外部からの入力】';
+    case 'var': return n.v;
+    case 'list': {
+      const inner=n.items.map(X).join(', ');
+      return dialect==='dncl1'?'{'+inner+'}':'['+inner+']';
+    }
+    case 'idx': {
+      const a=exprToStr(n.a,dialect,99);
+      return a+'['+X(n.i)+']';
+    }
+    case 'call': {
+      let f=n.f;
+      if(dialect==='py'&&f==='要素数') f='len';
+      if(dialect!=='py'&&f==='len') f='要素数';
+      return f+'('+n.args.map(X).join(', ')+')';
+    }
+    case 'un':
+      if(n.op==='neg') return '-'+exprToStr(n.e,dialect,6.5);
+      if(dialect==='dncl1') return '('+X(n.e)+') でない';
+      return 'not '+exprToStr(n.e,dialect,3);
+    case 'bin': {
+      const op=OPS[n.op]||n.op;
+      prec=BINPREC[n.op]!==undefined?BINPREC[n.op]:5;
+      s=exprToStr(n.l,dialect,prec+1)+' '+op+' '+exprToStr(n.r,dialect,prec+1);
+      return prec<(precNeeded||0)?'('+s+')':s;
+    }
+  }
+}
+
+/* ---------- 文の共通処理 ---------- */
+function stripComment(raw){
+  let q=null,out='';
+  for(let i=0;i<raw.length;i++){
+    const c=raw[i];
+    if(q){ out+=c; if(c==='\\'){out+=raw[i+1]||'';i++;} else if(c===q)q=null; continue; }
+    if(c==='"'||c==="'"){q=c;out+=c;continue;}
+    if(c==='#') break;
+    out+=c;
+  }
+  return {code:out.trim(), comment:raw.slice(out.length).trim()};
+}
+function splitTop(s, sepStr){
+  const parts=[]; let depth=0,q=null,buf='';
+  for(let i=0;i<s.length;i++){
+    const c=s[i];
+    if(q){ buf+=c; if(c==='\\'){buf+=s[i+1]||'';i++;} else if(c===q)q=null; continue; }
+    if(c==='"'||c==="'"){q=c;buf+=c;continue;}
+    if(c==='('||c==='[')depth++;
+    if(c===')'||c===']')depth--;
+    if(s.startsWith(sepStr,i)&&depth===0){parts.push(buf.trim());buf='';i+=sepStr.length-1;continue;}
+    buf+=c;
+  }
+  if(buf.trim()!=='')parts.push(buf.trim());
+  return parts;
+}
+function collectVars(n,set){
+  if(!n||typeof n!=='object')return;
+  if(n.k==='var'||n.k==='idx'&&false)set.add(n.v);
+  if(n.k==='var')set.add(n.v);
+  if(n.k==='idx'){collectVars(n.a,set);collectVars(n.i,set);}
+  if(n.k==='list')n.items.forEach(x=>collectVars(x,set));
+  if(n.k==='call')n.args.forEach(x=>collectVars(x,set));
+  if(n.k==='un')collectVars(n.e,set);
+  if(n.k==='bin'){collectVars(n.l,set);collectVars(n.r,set);}
+}
+
+/* ============================================================
+   Python パーサ
+   ============================================================ */
+function parsePy(src){
+  const lines=[];
+  normalizeSrc(src).split('\n').forEach((raw,idx)=>{
+    let text=raw.replace(/\t/g,'    ');
+    const ind=/^ */.exec(text)[0].length;
+    text=text.trim();
+    if(text===''){ lines.push({blank:true,line:idx+1}); return; }
+    const sc=stripComment(text);
+    if(!sc.code){ lines.push({blank:true,comment:sc.code||sc.comment,commentText:sc.comment,line:idx+1,isComment:true}); return; }
+    lines.push({indent:ind===0?0:Math.max(1,Math.round(ind/4)), text:sc.code, comment:sc.comment, line:idx+1});
+  });
+  let i=0;
+  function skipBlank(){while(i<lines.length&&(lines[i].blank&&!lines[i].isComment))i++;}
+  function block(depth){
+    const out=[];
+    for(;;){
+      skipBlank();
+      if(i<lines.length&&lines[i].isComment){ out.push({type:'comment',text:lines[i].commentText,line:lines[i].line}); i++; continue; }
+      if(i>=lines.length) break;
+      const L=lines[i];
+      if(L.indent<depth) break;
+      if(L.indent>depth) fail(L.line,'予期しない字下げです');
+      const st=stmt(L); i++;
+      if(st.head){
+        const need=depth+1;
+        skipBlank();
+        if(i<lines.length&&!lines[i].blank&&!lines[i].isComment&&lines[i].indent<need)
+          fail(L.line,'この行の下に処理がありません(字下げが必要です)');
+        st.body=block(need);
+      }
+      if(st.type==='if'||st.type==='elif'){
+        st.chain=[];
+        for(;;){
+          skipBlank();
+          if(i<lines.length&&lines[i].isComment) break;
+          if(i>=lines.length||lines[i].indent!==depth) break;
+          const nx=lines[i];
+          if(!(nx.text.startsWith('elif ')||nx.text.startsWith('else:'))) break;
+          const st2=stmt(nx); i++;
+          skipBlank();
+          if(i<lines.length&&!lines[i].blank&&lines[i].indent<depth+1) fail(nx.line,'この行の下に処理がありません');
+          st2.body=block(depth+1);
+          st.chain.push(st2);
+          if(st2.type==='else') break;
+        }
+      }
+      out.push(st);
+    }
+    return out;
+  }
+  function stmt(L){
+    if(L.isComment) return {type:'comment',text:L.commentText,line:L.line};
+    const toks=lex(L.text,L.line);
+    if(!toks.length) return {type:'comment',text:'',line:L.line};
+    const first=toks[0];
+    if(first.t==='name'){
+      const kw=first.v;
+      if(kw==='if'||kw==='elif'){
+        const rest=toks.slice(1);
+        const P=exprParser(rest,L.line);
+        const cond=P.rest();
+        if(!(rest[P.pos()]&&rest[P.pos()].t==='op'&&rest[P.pos()].v===':')) fail(L.line,'条件のあとは「:」で終わる必要があります');
+        return {type:kw==='if'?'if':'elif',cond,line:L.line,head:true};
+      }
+      if(kw==='else'){
+        if(!(toks[1]&&toks[1].t==='op'&&toks[1].v===':')) fail(L.line,'else のあとは「:」です');
+        return {type:'else',line:L.line,head:true};
+      }
+      if(kw==='while'){
+        const rest=toks.slice(1);
+        const P=exprParser(rest,L.line);
+        const cond=P.rest();
+        if(!(rest[P.pos()]&&rest[P.pos()].t==='op'&&rest[P.pos()].v===':')) fail(L.line,'条件のあとは「:」で終わる必要があります');
+        return {type:'while',cond,line:L.line,head:true};
+      }
+      if(kw==='for'){
+        if(!(toks[1]&&toks[1].t==='name')) fail(L.line,'for の直後は変数名です');
+        const v=toks[1].v;
+        if(!(toks[2]&&toks[2].t==='name'&&toks[2].v==='in')) fail(L.line,'for 変数 in …: の形で書いてください');
+        const rest=toks.slice(3);
+        const P=exprParser(rest,L.line);
+        const it=P.rest();
+        if(!(rest[P.pos()]&&rest[P.pos()].t==='op'&&rest[P.pos()].v===':')) fail(L.line,'for は「:」で終わる必要があります');
+        if(it.k==='call'&&it.f==='range'){
+          let a,b,s2;
+          if(it.args.length===1){a={k:'num',v:'0'};b=it.args[0];s2={k:'num',v:'1'};}
+          else if(it.args.length===2){a=it.args[0];b=it.args[1];s2={k:'num',v:'1'};}
+          else {a=it.args[0];b=it.args[1];s2=it.args[2];}
+          return {type:'for',v,a,b,step:s2,pySrc:true,line:L.line,head:true};
+        }
+        return {type:'forin',v,it,line:L.line,head:true};
+      }
+      if(['def','import','from','class','return','pass','break','continue','global','lambda'].includes(kw))
+        fail(L.line,'「'+kw+'」は変換の対象外です(変数・表示・入力・if・for・while に対応)');
+    }
+    if(toks[toks.length-1]&&toks[toks.length-1].t==='op'&&toks[toks.length-1].v===':')
+      fail(L.line,'「:」で終わるのは if / for / while だけです');
+    return simpleStmt(toks,L);
+  }
+  function simpleStmt(toks,L){
+    const P=exprParser(toks,L.line);
+    const lhs=P.rest();
+    const rem=toks.slice(P.pos());
+    if(rem.length===0){
+      if(lhs.k==='call'&&lhs.f==='print') return {type:'print',args:lhs.args,line:L.line};
+      if(lhs.k==='call') return {type:'call',e:lhs,line:L.line};
+      fail(L.line,'この行は変換できません(代入か表示の形にしてください)');
+    }
+    const op=rem[0];
+    if(op.t==='op'&&op.v==='='){
+      const rhsP=exprParser(rem.slice(1),L.line);
+      const rhs=rhsP.rest();
+      return {type:'assign',target:lhs,rhs,line:L.line};
+    }
+    if(op.t==='op'&&['+=','-=','*=','//=','%='].includes(op.v)){
+      const base=op.v[0]==='+'?'+':op.v[0]==='-'?'-':op.v[0]==='*'?'*':op.v[0]==='%'?'%':'//';
+      const rhsP=exprParser(rem.slice(1),L.line);
+      const rhs=rhsP.rest();
+      return {type:'assign',target:lhs,rhs:{k:'bin',op:base,l:lhs,r:rhs},line:L.line};
+    }
+    fail(L.line,'この行は変換できません');
+  }
+  const prog=block(0);
+  return prog;
+}
+
+/* ============================================================
+   DNCL2(共通テスト用プログラム表記) パーサ
+   ============================================================ */
+function dnclDepth(raw, unit){
+  unit=unit||2;
+  let d=0,j=0;
+  while(j<raw.length){
+    const c=raw[j];
+    if('│┃|└⎿┖'.includes(c)){d++;j++;if(raw[j]===' ')j++;continue;}
+    if(c===' '){
+      let sp=0; while(raw[j]===' '){sp++;j++;}
+      if(j<raw.length&&'│┃|└⎿┖'.includes(raw[j])) continue; // 罫線の前の空き → 罫線で数える
+      d+=sp>0?Math.max(1,Math.round(sp/unit)):0;
+      continue;
+    }
+    break;
+  }
+  return {depth:d, text:raw.slice(j).trim()};
+}
+function parseDncl2(src){
+  const lines=[];
+  normalizeSrc(src).split('\n').forEach((raw,idx)=>{
+    raw=raw.replace(/\t/g,'  ');
+    const dd=dnclDepth(raw);
+    const sc=stripComment(dd.text);
+    if(!sc.code){ if(sc.comment) lines.push({blank:true,isComment:true,commentText:sc.comment.replace(/^#\s*/,''),line:idx+1}); else lines.push({blank:true,line:idx+1}); return; }
+    lines.push({depth:dd.depth,text:sc.code,commentText:sc.comment?sc.comment.replace(/^#\s*/,''):'',line:idx+1});
+  });
+  let i=0;
+  function skip(){while(i<lines.length&&lines[i].blank&&!lines[i].isComment)i++;}
+  function block(depth){
+    const out=[];
+    for(;;){
+      skip();
+      if(i<lines.length&&lines[i].isComment){ out.push({type:'comment',text:lines[i].commentText,line:lines[i].line}); i++; continue; }
+      if(i>=lines.length) break;
+      const L=lines[i];
+      if(L.depth<depth) break;
+      if(L.depth>depth) fail(L.line,'字下げが不正です');
+      const st=stmt2(L); i++;
+      if(st.head){
+        skip();
+        if(i<lines.length&&!lines[i].blank&&!lines[i].isComment&&lines[i].depth<=L.depth)
+          fail(L.line,'「:」の行の下には、字下げした処理を続けてください');
+        st.body=block(L.depth+1);
+      }
+      if(st.type==='if'||st.type==='elif'){
+        st.chain=[];
+        for(;;){
+          skip();
+          if(i<lines.length&&lines[i].isComment) break;
+          if(i>=lines.length||lines[i].depth!==depth) break;
+          const nx=lines[i];
+          if(!(nx.text.startsWith('そうでなくもし')||nx.text.startsWith('そうでなければ'))) break;
+          const st2=stmt2(nx); i++;
+          st2.body=block(depth+1);
+          st.chain.push(st2);
+          if(st2.type==='else') break;
+        }
+      }
+      out.push(st);
+    }
+    return out;
+  }
+  function stmt2(L){
+    const t=L.text;
+    let m;
+    if(m=/^そうでなければ\s*:$/u.exec(t)) return {type:'else',line:L.line,head:true};
+    if(m=/^そうでなくもし\s+(.+)\s*ならば\s*:$/u.exec(t)) return {type:'elif',cond:parseCond(m[1],L.line),line:L.line,head:true};
+    if(m=/^もし\s+(.+)\s*ならば\s*:$/u.exec(t)) return {type:'if',cond:parseCond(m[1],L.line),line:L.line,head:true};
+    if(m=/^(.+?)\s*を\s+(.+?)\s*から\s+(.+?)\s*まで\s+(.+?)\s*ずつ\s*(増やし|減らし)ながら繰り返す\s*:$/u.exec(t))
+      return {type:'for',v:m[1].trim(),a:parseCond(m[2],L.line),b:parseCond(m[3],L.line),step:parseCond(m[4],L.line),sign:m[5],line:L.line,head:true};
+    if(m=/^(.+?)\s*の間、?繰り返す\s*:$/u.exec(t)) return {type:'while',cond:parseCond(m[1],L.line),line:L.line,head:true};
+    if(t.endsWith(':')) fail(L.line,'「:」で終わるのは もし/繰り返し の行だけです');
+    // 文(複数代入のカンマ分割)
+    const stmts=[];
+    for(const part of splitTop(t,',')){
+      if(!part) continue;
+      stmts.push(dnclSimple(part,L));
+    }
+    return {type:'multi',list:stmts,line:L.line};
+  }
+  function parseCond(s,line){
+    const P=exprParser(lex(s,line),line);
+    const e=P.rest();
+    return e;
+  }
+  function dnclSimple(s,L){
+    const toks=lex(s,L.line);
+    const P=exprParser(toks,L.line);
+    const e=P.rest();
+    if(P.atEnd()){
+      if(e.k==='call'){
+        if(e.f==='表示する') return {type:'print',args:e.args,line:L.line};
+        return {type:'call',e,line:L.line};
+      }
+      fail(L.line,'この行は変換できません(代入か 表示する(…) の形にしてください)');
+    }
+    const op=toks[P.pos()];
+    if(op.t==='op'&&op.v==='='){
+      const rhs=exprParser(toks.slice(P.pos()+1),L.line).rest();
+      return {type:'assign',target:e,rhs,line:L.line};
+    }
+    fail(L.line,'この行は変換できません');
+  }
+  return block(0);
+}
+
+/* ============================================================
+   旧DNCL パーサ
+   ============================================================ */
+function parseDncl1(src){
+  const lines=[];
+  normalizeSrc(src).split('\n').forEach((raw,idx)=>{
+    raw=raw.replace(/\t/g,'    ');
+    const dd=dnclDepth(raw);
+    const sc=stripComment(dd.text);
+    if(!sc.code){ lines.push({blank:true,isComment:!!sc.comment,commentText:sc.comment?sc.comment.replace(/^#\s*/,''):'',line:idx+1}); return; }
+    lines.push({depth:dd.depth,text:sc.code,commentText:sc.comment?sc.comment.replace(/^#\s*/,''):'',line:idx+1});
+  });
+  let i=0;
+  function skip(){while(i<lines.length&&lines[i].blank&&!lines[i].isComment)i++;}
+  function isClose(L,kind){
+    if(!L)return false;
+    if(L.depth!==kind.depth)return false;
+    return kind.closer.test(L.text);
+  }
+  function block(depth){
+    const out=[];
+    for(;;){
+      skip();
+      if(i<lines.length&&lines[i].isComment){ out.push({type:'comment',text:lines[i].commentText,line:lines[i].line}); i++; continue; }
+      if(i>=lines.length) break;
+      const L=lines[i];
+      if(L.depth<depth) break;
+      if(L.depth>depth) fail(L.line,'字下げが不正です');
+      if(/^を実行する$|^を繰り返す$/.test(L.text)) break; // 閉じ(上位で処理)
+      const st=stmt1(L); i++;
+      if(st.head){
+        skip();
+        if(i>=lines.length) fail(L.line,'ブロックが閉じていません(「'+st.closer+'」が必要です)');
+        const body=[];
+        for(;;){
+          skip();
+          if(i<lines.length&&lines[i].isComment){ body.push({type:'comment',text:lines[i].commentText,line:lines[i].line}); i++; continue; }
+          if(i>=lines.length) fail(L.line,'ブロックが閉じていません(「'+st.closer+'」が必要です)');
+          const B=lines[i];
+          if(B.depth>depth){ if(B.depth!==depth+1) fail(B.line,'字下げが深すぎます'); const inner=block(depth+1); body.push(...inner); continue; }
+          if(B.depth===depth&&/^(を実行する|を繰り返す)$/.test(B.text)){ i++; break; }
+          break;
+        }
+        st.body=body;
+      }
+      if(st.type==='if'||st.type==='elif'){
+        st.chain=[];
+        for(;;){
+          skip();
+          if(i<lines.length&&lines[i].isComment) break;
+          if(i>=lines.length||lines[i].depth!==depth) break;
+          const nx=lines[i];
+          if(!(nx.text.startsWith('そうでなくもし')||nx.text.startsWith('そうでなければ'))) break;
+          const st2=stmt1(nx); i++;
+          skip();
+          const body2=[];
+          for(;;){
+            skip();
+            if(i>=lines.length) fail(nx.line,'「を実行する」がありません');
+            const B=lines[i];
+            if(B.depth===depth&&/^(を実行する|を繰り返す)$/.test(B.text)){ i++; break; }
+            if(B.depth>depth){ body2.push(...block(depth+1)); continue; }
+            fail(nx.line,'「を実行する」がありません');
+          }
+          st2.body=body2;
+          st.chain.push(st2);
+          if(st2.type==='else') break;
+        }
+      }
+      out.push(st);
+    }
+    return out;
+  }
+  function parseCond(s,line){
+    return exprParser(lex(s,line),line).rest();
+  }
+  function stmt1(L){
+    const t=L.text;
+    let m;
+    if(m=/^そうでなければ$/u.exec(t)) return {type:'else',line:L.line,head:true};
+    if(m=/^そうでなくもし\s+(.+)\s*ならば$/u.exec(t)) return {type:'elif',cond:parseCond(m[1],L.line),line:L.line,head:true};
+    if(m=/^もし\s+(.+)\s*ならば$/u.exec(t)) return {type:'if',cond:parseCond(m[1],L.line),line:L.line,head:true};
+    if(m=/^(.+?)\s*を\s+(.+?)\s*から\s+(.+?)\s*まで\s+(.+?)\s*ずつ\s*(増やし|減らし)ながら$/u.exec(t))
+      return {type:'for',v:m[1].trim(),a:parseCond(m[2],L.line),b:parseCond(m[3],L.line),step:parseCond(m[4],L.line),sign:m[5],line:L.line,head:true,closer:'を繰り返す'};
+    if(m=/^(.+?)\s*の間、?$/u.exec(t)) return {type:'while',cond:parseCond(m[1],L.line),line:L.line,head:true,closer:'を繰り返す'};
+    if(/^(を実行する|を繰り返す)$/.test(t)) fail(L.line,'対応する制御文がありません');
+    // 代入
+    if(m=/^(.+?)\s*←\s*(.+)$/u.exec(t)){
+      const target=parseCond(m[1],L.line);
+      const rhs=parseCond(m[2],L.line);
+      return {type:'assign',target,rhs,line:L.line};
+    }
+    // 増やす / 減らす
+    if(m=/^(.+?)\s+を\s+(.+?)\s+(増やす|減らす)$/u.exec(t)){
+      const v=parseCond(m[1],L.line);
+      const k=parseCond(m[2],L.line);
+      return {type:'assign',target:v,rhs:{k:'bin',op:m[3]==='増やす'?'+':'-',l:v,r:k},line:L.line};
+    }
+    // 表示
+    if(m=/^(.+?)\s*を表示する$/u.exec(t)){
+      const args=splitTop(m[1],' と ').map(x=>parseCond(x,L.line));
+      return {type:'print',args,line:L.line};
+    }
+    // 関数呼び出し文
+    if(/^[\p{L}_][\p{L}\p{N}_]*\s*\(.*\)\s*$/u.test(t)){
+      const e=parseCond(t,L.line);
+      if(e.k==='call') return {type:'call',e,line:L.line};
+    }
+    fail(L.line,'この行は変換できません(代入は「←」で書きます)');
+  }
+  return block(0);
+}
+
+/* ============================================================
+   エミッタ
+   ============================================================ */
+function numPlus(n,d){ // 数値+1 を簡単に
+  if(n.k==='num'){ const v=parseFloat(n.v); return {k:'num',v:String(v+(-d*-1))}; }
+  return null;
+}
+function inclusiveEnd(b,sign,step,dialect){
+  // DNCL の「b まで」は b を含む → Python 用に範囲の外側を返す
+  return {bin:{k:'bin',op:sign==='増やし'?'-':'+',l:b,r:{k:'num',v:'1'}}};
+}
+
+function emit(lines, indentUnit){
+  return lines.map(L=>' '.repeat(L.d*indentUnit)+L.t).join('\n');
+}
+
+function emitDncl(ast, dialect){
+  const out=[]; const notes=new Set();
+  function walk(list,depth){
+    for(const st of list){
+      switch(st.type){
+        case 'comment': out.push({d:depth,t:st.text?'# '+st.text.replace(/^#\s*/,''):'#'}); break;
+        case 'assign': {
+          if(st.target.k!=='var'&&st.target.k!=='idx') fail(st.line||0,'代入の左辺は変数か配列の要素です');
+          out.push({d:depth,t:exprToStr(st.target,dialect,0)+' '+(dialect==='dncl1'?'←':'=')+' '+exprToStr(st.rhs,dialect,0)});
+          break;
+        }
+        case 'print': {
+          if(dialect==='dncl1') out.push({d:depth,t:exprToStr2list(st.args,dialect)+' を表示する'});
+          else out.push({d:depth,t:'表示する('+st.args.map(a=>exprToStr(a,dialect,0)).join(', ')+')'});
+          notes.add('print'); break;
+        }
+        case 'call': out.push({d:depth,t:exprToStr(st.e,dialect,0)}); break;
+        case 'if': case 'elif': {
+          out.push({d:depth,t:(st.type==='elif'?'そうでなくもし ':'もし ')+exprToStr(st.cond,dialect,0)+(dialect==='dncl1'?' ならば':' ならば:')});
+          walk(st.body,depth+1);
+          if(dialect==='dncl1') out.push({d:depth,t:'を実行する'});
+          for(const c of (st.chain||[])){
+            if(c.type==='else'){
+              out.push({d:depth,t:dialect==='dncl1'?'そうでなければ':'そうでなければ:'});
+              walk(c.body,depth+1);
+              if(dialect==='dncl1') out.push({d:depth,t:'を実行する'});
+            }else{
+              out.push({d:depth,t:'そうでなくもし '+exprToStr(c.cond,dialect,0)+(dialect==='dncl1'?' ならば':' ならば:')});
+              walk(c.body,depth+1);
+              if(dialect==='dncl1') out.push({d:depth,t:'を実行する'});
+            }
+          }
+          break;
+        }
+        case 'while': {
+          if(dialect==='dncl1'){
+            out.push({d:depth,t:exprToStr(st.cond,dialect,0)+' の間'});
+            walk(st.body,depth+1);
+            out.push({d:depth,t:'を繰り返す'});
+          }else{
+            out.push({d:depth,t:exprToStr(st.cond,dialect,0)+' の間繰り返す:'});
+            walk(st.body,depth+1);
+          }
+          notes.add('while'); break;
+        }
+        case 'for': {
+          let b2=st.b, step2=st.step, sg=st.sign||'増やし';
+          if(st.pySrc){
+            const sn=constVal(st.step,1);
+            if(sn>=0){ sg='増やし'; b2=foldEnd(st.b,-1); step2=sn===1?{k:'num',v:'1'}:st.step; }
+            else{ sg='減らし'; b2=foldEnd(st.b,1); step2=sn===-1?{k:'num',v:'1'}:{k:'un',op:'neg',e:st.step}; }
+          }
+          if(dialect==='dncl1'){
+            out.push({d:depth,t:st.v+' を '+exprToStr(st.a,dialect,0)+' から '+exprToStr(b2,dialect,0)+' まで '+exprToStr(step2,dialect,0)+' ずつ'+sg+'ながら'});
+            walk(st.body,depth+1);
+            out.push({d:depth,t:'を繰り返す'});
+          }else{
+            out.push({d:depth,t:st.v+' を '+exprToStr(st.a,dialect,0)+' から '+exprToStr(b2,dialect,0)+' まで '+exprToStr(step2,dialect,0)+' ずつ'+sg+'ながら繰り返す:'});
+            walk(st.body,depth+1);
+          }
+          notes.add('for'); break;
+        }
+        case 'forin': {
+          // for x in A: → 添字ループへ
+          const vars=new Set(); collectVars(st.it,vars);
+          let idxv=st.v==='i'?'idx':'i';
+          while(vars.has(idxv)) idxv='_'+idxv;
+          const itStr=exprToStr(st.it,'py',0).length?st.it:exprToStr(st.it,'d2',0);
+          const d2it=exprToStr(st.it,'d2',0);
+          const assignHead={type:'assign',target:{k:'var',v:st.v},rhs:{k:'idx',a:st.it,i:{k:'var',v:idxv}},line:st.line};
+          if(dialect==='dncl1'){
+            out.push({d:depth,t:idxv+' を 0 から 要素数('+d2it+') - 1 まで 1 ずつ増やしながら'});
+            walk([assignHead].concat(st.body||[]),depth+1);
+            out.push({d:depth,t:'を繰り返す'});
+          }else{
+            out.push({d:depth,t:idxv+' を 0 から 要素数('+d2it+') - 1 まで 1 ずつ増やしながら繰り返す:'});
+            walk([assignHead].concat(st.body||[]),depth+1);
+          }
+          notes.add('forin'); break;
+        }
+        case 'multi': walk(st.list,depth); break;
+        default: throw new Error('未対応の文です');
+      }
+    }
+  }
+  walk(ast,0);
+  return {lines:out,notes:[...notes]};
+}
+function exprToStr2list(args,dialect){
+  return args.map(a=>exprToStr(a,dialect,0)).join(' と ');
+}
+function isNumOne(n){ return n&&n.k==='num'&&parseFloat(n.v)===1; }
+function foldEnd(n,d){
+  const v=constVal(n,NaN);
+  if(!isNaN(v)) return {k:'num',v:String(v+d)};
+  return {k:'bin',op:d>0?'+':'-',l:n,r:{k:'num',v:'1'}}; 
+}
+function constVal(n,def){
+  if(!n)return def;
+  if(n.k==='num')return parseFloat(n.v);
+  if(n.k==='un'&&n.op==='neg'){const v=constVal(n.e,NaN);return isNaN(v)?def:-v;}
+  return def;
+}
+
+function simplifyEnd(n){
+  // (X - 1) + 1 → X / (X + 1) - 1 → X、数値同士は畳む
+  if(!n)return n;
+  if(n.k==='bin'&&n.l.k==='num'&&n.r.k==='num'){
+    const v=parseFloat(n.l.v),w=parseFloat(n.r.v);
+    const r=n.op==='+'?v+w:n.op==='-'?v-w:n.op==='*'?v*w:n.op==='/'?v/w:n.op==='//'?Math.trunc(v/w):v%w;
+    return {k:'num',v:String(r)};
+  }
+  if(n.k==='bin'&&(n.op==='+'||n.op==='-')&&n.r.k==='num'&&parseFloat(n.r.v)===1){
+    const inner=n.l;
+    if(inner.k==='bin'&&(inner.op===(n.op==='+'?'-':'+'))&&inner.r.k==='num'&&parseFloat(inner.r.v)===1) return simplifyEnd(inner.l);
+  }
+  return n;
+}
+function emitPy(ast){
+  const out=[]; const notes=new Set();
+  function walk(list,depth){
+    for(const st of list){
+      switch(st.type){
+        case 'comment': out.push({d:depth,t:'# '+st.text}); break;
+        case 'assign': {
+          if(st.target.k!=='var'&&st.target.k!=='idx') throw new Error('代入の左辺は変数か配列の要素です');
+          out.push({d:depth,t:exprToStr(st.target,'py',0)+' = '+exprToStr(st.rhs,'py',0)});
+          break;
+        }
+        case 'print': out.push({d:depth,t:'print('+st.args.map(a=>exprToStr(a,'py',0)).join(', ')+')'}); notes.add('print'); break;
+        case 'call': out.push({d:depth,t:exprToStr(st.e,'py',0)}); break;
+        case 'if': case 'elif': {
+          out.push({d:depth,t:(st.type==='elif'?'elif ':'if ')+exprToStr(st.cond,'py',0)+':'});
+          walk(st.body,depth+1);
+          for(const c of (st.chain||[])){
+            if(c.type==='else'){ out.push({d:depth,t:'else:'}); walk(c.body,depth+1); }
+            else{ out.push({d:depth,t:'elif '+exprToStr(c.cond,'py',0)+':'}); walk(c.body,depth+1); }
+          }
+          break;
+        }
+        case 'while': out.push({d:depth,t:'while '+exprToStr(st.cond,'py',0)+':'}); walk(st.body,depth+1); break;
+        case 'for': {
+          const sg=st.sign||'増やし';
+          const stepNum=st.step?constVal(st.step,null):null;
+          const neg=sg==='減らし';
+          const endE=simplifyEnd(foldEnd(st.b,neg?-1:1));
+          let head;
+          if(!neg&&(stepNum===null||stepNum===1))
+            head='for '+st.v+' in range('+exprToStr(st.a,'py',0)+', '+exprToStr(endE,'py',0)+'):';
+          else if(neg&&stepNum===1)
+            head='for '+st.v+' in range('+exprToStr(st.a,'py',0)+', '+exprToStr(endE,'py',0)+', -1):';
+          else{
+            const stepStr=exprToStr(st.step,'py',0);
+            head='for '+st.v+' in range('+exprToStr(st.a,'py',0)+', '+exprToStr(endE,'py',0)+', '+(neg?'-('+stepStr+')':stepStr)+'):';
+          }
+          out.push({d:depth,t:head});
+          walk(st.body,depth+1); notes.add('for'); break;
+        }
+        case 'forin': {
+          // for x in A: → Python の for はそのまま
+          out.push({d:depth,t:'for '+st.v+' in '+exprToStr(st.it,'py',0)+':'});
+          if(st.body) walk(st.body,depth+1);
+          // DNCL2 から来た forin は body 構造が特殊なので変換時に通常 for へ正規化される
+          break;
+        }
+        case 'multi': walk(st.list,depth); break;
+        default: throw new Error('未対応の文です');
+      }
+    }
+  }
+  walk(ast,0);
+  return {lines:out,notes:[...notes]};
+}
+
+/* ---------- 変換入口 ---------- */
+function convert(src, dir, dialect){
+  const tryRun=fn=>{ try{ return fn(); }catch(e){ const line=e.line||0; return {error:{line,msg:e.message||String(e)}}; } };
+  if(dir==='p2d'){
+    const r=tryRun(()=>{
+      const ast=parsePy(src);
+      return emitDncl(ast, dialect==='dncl1'?'dncl1':'d2');
+    });
+    if(r.error) return {error:r.error};
+    if(dialect==='dncl1') r.notes.push('d1');
+    return r;
+  }else{
+    const r=tryRun(()=>{
+      const ast=dialect==='dncl1'?parseDncl1(src):parseDncl2(src);
+      // DNCL2 由来の forin は出てこない(パーサが生成しない)が念のため
+      return emitPy(ast);
+    });
+    if(r.error) return {error:r.error};
+    r.notes.push('d2note');
+    if(dialect==='dncl1') r.notes.push('d1');
+    return r;
+  }
+}
+'use strict';
+/* ============================================================
+   UI 配線
+   ============================================================ */
+window.addEventListener('error',e=>{
+  try{
+    const el=document.getElementById('errR');
+    if(el){ el.innerHTML='<b>エラー</b> '+String((e&&(e.message||e))||e); el.className=el.className+' show'; }
+  }catch(_){}
+});
+const $=id=>document.getElementById(id);
+const D2NAME='共通テスト用プログラム表記', D1NAME='旧DNCL', PYNAME='Python';
+let state={dir:'p2d', dialect:'dncl2'};
+
+const dName=()=>state.dialect==='dncl2'?D2NAME:D1NAME;
+const srcName=()=>state.dir==='p2d'?PYNAME:dName();
+const dstName=()=>state.dir==='p2d'?dName():PYNAME;
+
+/* ---------- 答案用紙プレビュー ---------- */
+function paperHTML(text, title){
+  const lines=normalizeSrc(text).split('\n');
+  // Python 風(4空白インデント)か、共通テスト表記(罫線・2空白)かで深さの単位を変える
+  let pythonish=false;
+  for(const raw of lines){
+    const t=raw.replace(/\t/g,'    ').trim();
+    if(/^(for|while|if|elif|else)\b.*:\s*$/.test(t)||/^print\(/.test(t)||/range\(/.test(t)){pythonish=true;break;}
+  }
+  const unit=pythonish?4:2;
+  const rows=[]; const deps=[];
+  let prevDepth=0;
+  for(const raw of lines){
+    const t=raw.replace(/\t/g,'  ');
+    const dd=dnclDepth(t,unit);      // 先頭の罫線(│└)と空白数から深さを取る(トリム前に)
+    const sc=stripComment(dd.text);
+    const txt=sc.code;
+    if(txt==='') continue;
+    let depth=dd.depth;
+    if(txt.startsWith('#')) depth=prevDepth; // コメント行は直前の深さに寄せる
+    rows.push({depth,txt}); deps.push(depth);
+    prevDepth=depth;
+  }
+  // └/│ の決定: 同じ深さ以上の行がまだ続くなら │、ブロックが終わるなら └
+  const bars=deps.map((d,i)=>{
+    let s='';
+    for(let j=1;j<=d;j++){
+      let closed=true;
+      for(let k=i+1;k<deps.length;k++){
+        if(deps[k]>=j){closed=false;break;}  // ブロックは続く
+        if(deps[k]<j){break;}                // より浅い行でブロック終了
+      }
+      s+=closed?'└':'│';
+    }
+    return s;
+  });
+  let no=0;
+  const rowsHtml=rows.map((it,i)=>{
+    no++;
+    const nn=String(no).padStart(2,'0');
+    const bar=bars[i]?'<span class="bar">'+bars[i]+' </span>':'';
+    const cls=it.txt.startsWith('#')?' style="color:#8a8578"':'';
+    return '<li'+cls+'><span class="no">('+nn+')</span>'+bar+'<span>'+esc(it.txt)+'</span></li>';
+  }).join('');
+  return '<div class="sheet"><div class="sheet-head"><span class="t">'+esc(title)+'</span><span class="n">共通テスト答案用紙風プレビュー</span></div><ol>'+rowsHtml+'</ol></div>';
+}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+/* ---------- 変換実行 ---------- */
+const NOTE_TEXTS={
+  'print':'「表示する」(print) は引数をすべて連結して表示します。Python の print は引数の間に半角空白を入れるため、表示結果を同じにするには print(a, b, sep="") と書きます。',
+  'for':'共通テストの「0 から 9 まで」は 9 を含みますが、Python の range(0, 9) は 9 を含みません。変換では range(0, 10) に自動調整しています。',
+  'while':'条件が成り立っている間だけ繰り返します。',
+  'input':'【外部からの入力】は Python では int(input()) に相当します(input は文字列を受け取るため、数として使うときは int() で変換)。',
+  'forin':'配列を直接たどる for は、共通テストの表記では「要素数( ) を使った添字ループ」に置き換えています。',
+  'd2note':'共通テスト用プログラム表記には公式の仕様書がなく、大学入試センター公表の例示に基づいて変換しています。本番の試験では問題文の説明が優先されます。',
+  'd1':'旧DNCL(情報関係基礎)は 2024 年度までの試験で使われた表記です。2025 年以降の共通テスト「情報I」では使いません。'
+};
+function runConvert(){
+  const src=$('taL').value;
+  const r=convert(src,state.dir,state.dialect);
+  if(r.error){
+    $('taR').value='';
+    showErr('errL',r.error.line?[r.error]:[]);
+    hide('paperR');
+    $('noteR').classList.remove('show');
+  }else{
+    showErr('errL',[]);
+    $('taR').value=emit(r.lines,2)+'\n';
+    const notes=r.notes.map(k=>NOTE_TEXTS[k]).filter(Boolean);
+    const noteEl=$('noteR');
+    if(notes.length){ noteEl.innerHTML='※ '+notes.join('<br>※ '); noteEl.classList.add('show'); }
+    else noteEl.classList.remove('show');
+    // 変換結果が DNCL のときは用紙プレビューを自動表示
+    if(state.dir==='p2d') showPaper('paperR',$('taR').value,dstName());
+    else { hide('paperR'); $('btnPaper').textContent='答案用紙プレビュー'; }
+  }
+  refreshRef();
+}
+function showErr(id,errs){
+  const el=$(id);
+  if(!errs.length){el.classList.remove('show');return;}
+  el.innerHTML='<b>『赤ペン』エラー</b><ul>'+errs.map(e=>'<li>'+(e.line?e.line+' 行目: ':'')+esc(e.msg)+'</li>').join('')+'</ul>';
+  el.classList.add('show');
+}
+function showPaper(id,text,title){
+  const el=$(id);
+  if(!text.trim()){el.classList.remove('show');return;}
+  el.innerHTML=paperHTML(text,title);
+  el.classList.add('show');
+}
+function hide(id){$(id).classList.remove('show');}
+
+/* ---------- 入れ替わり ---------- */
+function refreshLabels(){
+  $('nameL').textContent=srcName();
+  $('nameR').textContent=dstName();
+  $('dirLabel').textContent=state.dir==='p2d'?'Python → 表記':'表記 → Python';
+  $('btnDir').innerHTML=state.dir==='p2d'?'⇄':'⇄';
+}
+function swapDir(){
+  const cur=$('taR').value;
+  state.dir=state.dir==='p2d'?'d2p':'p2d';
+  if(cur.trim()) $('taL').value=cur;
+  $('taR').value='';
+  hide('paperR'); showErr('errL',[]); showErr('errR',[]);
+  refreshLabels(); runConvert();
+}
+function setDialect(d){
+  state.dialect=d;
+  document.querySelectorAll('#dialectSeg button').forEach(b=>b.classList.toggle('on',b.dataset.d===d));
+  refreshLabels(); runConvert();
+}
+
+/* ---------- サンプル ---------- */
+const SAMPLES={
+  'あいさつ(入力と表示)':
+`# 名前を聞いてあいさつする
+name = input()
+print("こんにちは、", name, "さん")`,
+  '合計と平均(for と配列)':
+`Tokuten = [72, 85, 64, 90, 58]
+goukei = 0
+for i in range(0, len(Tokuten)):
+    goukei = goukei + Tokuten[i]
+heikin = goukei / len(Tokuten)
+print("合計は", goukei, "点、平均は", heikin, "点")`,
+  '80点以上だけの合計(配列の合計)':
+`Ten = [80, 65, 90, 55, 100]
+goukei = 0
+kosu = 0
+for i in range(0, len(Ten)):
+    if Ten[i] >= 80:
+        goukei = goukei + Ten[i]
+        kosu = kosu + 1
+print("80点以上は", kosu, "人で合計", goukei, "点")`,
+  '九九の表(二重ループ)':
+`for dan in range(1, 10):
+    for i in range(1, 10):
+        seki = dan * i
+        print(dan, "×", i, "=", seki)`,
+  '合格判定(条件分岐の入れ子)':
+`ten = int(input())
+keseki = int(input())
+if ten >= 60:
+    if keseki == 0:
+        print("合格")
+    else:
+        print("追試のうえ判定")
+else:
+    if ten >= 40:
+        print("再試験の対象")
+    else:
+        print("不合格")`,
+  '最大値を探す':
+`Data = [23, 81, 45, 92, 60]
+maxv = Data[0]
+for i in range(1, len(Data)):
+    if Data[i] > maxv:
+        maxv = Data[i]
+print("最大値は", maxv)`,
+  'FizzBuzz(if の連鎖)':
+`for i in range(1, 21):
+    if i % 15 == 0:
+        print("FizzBuzz")
+    elif i % 3 == 0:
+        print("Fizz")
+    elif i % 5 == 0:
+        print("Buzz")
+    else:
+        print(i)`,
+  '何回たすと 100 をこえるか(while)':
+`goukei = 0
+kaisu = 0
+while goukei < 100:
+    kaisu = kaisu + 1
+    goukei = goukei + kaisu
+print(kaisu, "回で", goukei, "になる")`,
+  'お釣りの計算(整数商と余り)':
+`mai = int(input())
+tsuri = mai - 380
+print("100円玉は", tsuri // 100, "枚")
+print("あまりは", tsuri % 100, "円")`,
+  '隣り合う要素の入れ替え':
+`Data = [5, 2, 8, 1]
+if Data[0] > Data[1]:
+    tmp = Data[0]
+    Data[0] = Data[1]
+    Data[1] = tmp
+print(Data)`
+};
+let sampleOpen=false;
+function buildSampleMenu(){
+  let menu=$('sampleMenu');
+  if(menu) return menu;
+  menu=document.createElement('div');
+  menu.id='sampleMenu';
+  menu.style.cssText='position:absolute;background:#fff;border:2px solid var(--ink);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:50;min-width:230px;overflow:hidden';
+  for(const k of Object.keys(SAMPLES)){
+    const b=document.createElement('button');
+    b.textContent=k;
+    b.style.cssText='display:block;width:100%;text-align:left;border:0;background:none;font-family:inherit;font-size:13px;padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--paper-rule)';
+    b.onmouseenter=()=>b.style.background='var(--code-bg)';
+    b.onmouseleave=()=>b.style.background='none';
+    b.onclick=()=>{ $('taL').value=SAMPLES[k]; menu.remove(); sampleOpen=false; runConvert(); };
+    menu.appendChild(b);
+  }
+  return menu;
+}
+$('btnSample').onclick=()=>{
+  if(sampleOpen){ const m=$('sampleMenu'); if(m)m.remove(); sampleOpen=false; return; }
+  const menu=buildSampleMenu();
+  const r=$('btnSample').getBoundingClientRect();
+  menu.style.left=r.left+'px'; menu.style.top=(r.bottom+6)+'px';
+  document.body.appendChild(menu); sampleOpen=true;
+};
+document.addEventListener('click',e=>{
+  if(sampleOpen&&!e.target.closest('#sampleMenu')&&e.target!==$('btnSample')){ const m=$('sampleMenu'); if(m)m.remove(); sampleOpen=false; }
+});
+$('btnClear').onclick=()=>{ $('taL').value=''; $('taR').value=''; showErr('errL',[]); hide('paperR'); $('noteR').classList.remove('show'); };
+$('btnDir').onclick=swapDir;
+$('btnBack').onclick=swapDir;
+$('btnCopy').onclick=()=>{
+  const t=$('taR').value;
+  if(!t.trim())return;
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{
+    const b=$('btnCopy'); const old=b.textContent; b.textContent='コピーしました'; setTimeout(()=>b.textContent=old,1200);
+  }).catch(()=>{
+    const ta=$('taR'); ta.select(); document.execCommand('copy'); ta.setSelectionRange(0,0);
+  });
+};
+$('btnPaper').onclick=()=>{
+  const el=$('paperR');
+  if(el.classList.contains('show')) el.classList.remove('show');
+  else showPaper('paperR',$('taR').value,dstName());
+};
+document.querySelectorAll('#dialectSeg button').forEach(b=>b.onclick=()=>setDialect(b.dataset.d));
+let deb=null;
+$('taL').addEventListener('input',()=>{
+  clearTimeout(deb); deb=setTimeout(runConvert,250);
+});
+
+/* ---------- 対応早見表 ---------- */
+const MAP2=[
+  ['代入','kosu = 3','kosu = 3','同じ書き方です。'],
+  ['配列を作る','Data = [10, 20, 30]','Data = [10, 20, 30]','名前は先頭を大文字にするのが慣習です。'],
+  ['配列の要素(添字は0から)','Data[0]','Data[0]','最後の添字は 要素数(Data) - 1 です。'],
+  ['表示','表示する(ten, "点")','print(ten, "点", sep="")','「表示する」は連結(空白なし)。print は引数の間に空白が入ります。'],
+  ['外部からの入力','atai = 【外部からの入力】','atai = int(input())','input は文字列を返すので、数として使うときは int() で変換。'],
+  ['条件分岐','もし x < 3 ならば: / そうでなくもし x < 6 ならば: / そうでなければ:','if / elif / else:','「そうでなくもし」が elif です。'],
+  ['決まった回数の繰り返し','i を 0 から 9 まで 1 ずつ増やしながら繰り返す:','for i in range(0, 10):','表記の「9 まで」は 9 を含み、range(0, 10) は含みません。'],
+  ['減らしながら繰り返す','i を 9 から 0 まで 1 ずつ減らしながら繰り返す:','for i in range(9, -1, -1):','0 も含めて数えます。'],
+  ['条件で繰り返す','n < 10 の間繰り返す:','while n < 10:','条件が成り立っている間だけ繰り返します。'],
+  ['要素数','要素数(Data)','len(Data)',''],
+  ['整数の商','7 ÷ 2','7 // 2','「÷」は商(3)。普通の割り算 / とは別の記号です。'],
+  ['余り','7 % 2','7 % 2','同じ書き方です。'],
+  ['べき乗','2 ** 3','2 ** 3','同じ書き方です。'],
+  ['論理演算','and / or / not','and / or / not','同じ書き方です。'],
+  ['コメント','# ここは実行されない','# ここは実行されない','同じ書き方です。'],
+  ['ブロックの示し方','罫線(│)と └、字下げ','インデント','本アプリの出力は字下げで書き、用紙プレビューで罫線の見た目を確認できます。'],
+];
+const MAP1=[
+  ['代入','kosu ← 3','kosu = 3','DNCL は矢印「←」で代入します。'],
+  ['配列を作る','Tokuten ← {87, 45, 72}','Tokuten = [87, 45, 72]',''],
+  ['配列の要素','Tokuten[4]','Tokuten[4] = 100','添字の開始番号(0からか1からか)は問題文で指定されます。'],
+  ['表示','kosu と "個見つかった" を表示する','print(kosu, "個見つかった", sep="")','複数の値は「と」でつなぎます。'],
+  ['外部からの入力','x ←【外部からの入力】','x = int(input())',''],
+  ['条件分岐','もし x > 0 ならば … を実行する / そうでなければ … を実行する','if x > 0: … else: …','各ブロックを「を実行する」で閉じます。'],
+  ['決まった回数の繰り返し','i を 1 から 10 まで 1 ずつ増やしながら … を繰り返す','for i in range(1, 11):','「10 まで」は 10 を含みます。'],
+  ['条件で繰り返す','x < 6 かつ y <= 10 の間 … を繰り返す','while x < 6 and y <= 10:',''],
+  ['比較演算','≥ / ≤ / ≠','>= / <= / !=',''],
+  ['論理演算','かつ / または','and / or',''],
+  ['増やす・減らす','kosu を 1 増やす','kosu += 1','「kosu ← kosu + 1」と同じです。'],
+  ['要素数','要素数(Data)','len(Data)',''],
+];
+function refreshRef(){
+  const rows=state.dialect==='dncl2'?MAP2:MAP1;
+  const left=state.dialect==='dncl2'?D2NAME:D1NAME;
+  $('refTitle').textContent=left+' ⇄ Python 対応早見表';
+  $('refLead').textContent=state.dialect==='dncl2'
+    ?'2025年以降の共通テスト「情報I」で使われる共通テスト用プログラム表記(通称 DNCL2)と Python の対応です。大学入試センター公表の例示に基づきます。'
+    :'2024年度までの「情報関係基礎」で使われた DNCL(共通テスト手順記述標準言語)と Python の対応です。2025年以降の情報Iでは使いません。';
+  $('mapTable').innerHTML='<tr><th>やりたいこと</th><th>'+esc(left)+'</th><th>Python</th><th>注意</th></tr>'+
+    rows.map(r=>'<tr><td class="topic">'+esc(r[0])+'</td><td><span class="dinline">'+esc(r[1])+'</span></td><td><span class="dinline">'+esc(r[2])+'</span></td><td>'+esc(r[3]||'')+'</td></tr>').join('');
+  $('faqBox').innerHTML=state.dialect==='dncl2'
+    ?'<b>出典:</b> 大学入試センター「大学入学共通テストQ&A」/「令和7年度 大学入学共通テスト試作問題『情報』の概要」。共通テスト用プログラム表記には公式の仕様書がなく、公表された例示に基づいて実装しています。本番は問題文の説明が優先されます。'
+    :'<b>出典:</b> 大学入試センター「共通テスト手順記述標準言語(DNCL)の説明」。2025年度以降の共通テストでは DNCL は使われず、共通テスト用プログラム表記に変わりました。';
+}
+
+
+
+/* ---------- 起動 ---------- */
+refreshLabels();
+$('taL').value=SAMPLES['合計と平均(for と配列)'];
+runConvert();
+</script>
+</body>
+</html>
